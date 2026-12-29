@@ -26,4 +26,4 @@ Las recetas nuevas quedan guardadas en el navegador donde se cargan. Para que la
 
 Para pasarlas a otro dispositivo sin publicar, usá **Pasar recetas** en uno e **Importar** en el otro.
 
-La tipografía Rubik está incluida bajo la licencia de `LICENSE-Rubik.txt`.
+Las tipografías Caprasimo y Outfit están incluidas bajo las licencias de `LICENSE-fuentes.txt`.

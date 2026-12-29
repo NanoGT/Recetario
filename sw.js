@@ -1,5 +1,5 @@
 // Red primero, para recibir recetas nuevas; si no hay conexión o tarda, usa la copia guardada.
-const CACHE = 'recetario-app-1';
+const CACHE = 'recetario-app-2';
 const ARCHIVOS = ['./', 'manifest.webmanifest', 'icono-180.png', 'icono-192.png', 'icono-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
