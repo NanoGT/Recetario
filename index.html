@@ -170,7 +170,10 @@ const pesoTotal=r=>r.items.reduce((s,i)=>s+(gramos(i)||0),0);
 const pesoFijo=r=>r.items.reduce((s,i)=>s+(i.fijo?gramos(i)||0:0),0);
 const MODOS={masa:'Masa (% panadero)',volumen:'Recipiente',ingrediente:'Un ingrediente',porciones:'Porciones'};
 const pivotes=r=>r.items.filter(i=>i.q>0&&!i.fijo).map(i=>i.k);
-const modosDe=(r0,s)=>{const r=activa(r0,s);return Object.keys(MODOS).filter(m=>m==='masa'?harina(r)>0:m==='volumen'?volumen(r.molde):m==='porciones'?r.rinde>0:pivotes(r).length)};
+/* solo es masa si se eligió ese modo: en otras recetas la marca señala el ingrediente principal */
+const esMasa=r=>r.modo==='masa'&&harina(r)>0;
+const HARINAS=/harina|semola|semolin|almidon|fecula|maicena|avena|centeno|trigo|salvado|polenta|premezcla/;
+const modosDe=(r0,s)=>{const r=activa(r0,s);return Object.keys(MODOS).filter(m=>m==='masa'?esMasa(r):m==='volumen'?volumen(r.molde):m==='porciones'?r.rinde>0:pivotes(r).length)};
 const variantes=r=>[...new Set(r.items.map(i=>i.v).filter(Boolean))];
 const hidrat=r=>100*r.items.reduce((s,i)=>s+(i.agua?gramos(i)||0:0),0)/harina(r);
 /* receta efectiva: solo la variante elegida y el agua según la hidratación */
@@ -329,6 +332,7 @@ const linea=t=>{ const c=t.split('\t').map(x=>x.trim()).filter(Boolean); if(!c.l
   return m&&num(m[1])!=null?{q:num(m[1]),u:m[2]?unidad(m[2]):'',n:m[3]}:{q:null,n:t} };
 const guarda=()=>{ lee(); F.items=F.items.filter(i=>i.n||i.q!=null||i.mal); const mal=F.items.find(i=>i.mal);
   let e=!F.nombre?'Falta el nombre.':!F.items.length?'Agregá al menos un ingrediente.':F.items.some(i=>!i.n)?'Hay un ingrediente sin nombre.':mal?`La cantidad «${mal.mal}» no es un número.`:F.molde&&!volumen(F.molde)?'Completá las medidas del recipiente.':'';
+  const noH=F.modo==='masa'&&F.items.find(i=>i.base&&!HARINAS.test(norm(i.n))); if(!e&&noH)e=`«${noH.n}» no es una harina. Marcá solo las harinas o elegí «${MODOS.ingrediente}» en «Forma habitual».`;
   if(!e&&!modosDe(F).includes(F.modo))e={masa:'Marcá al menos una harina con su peso en g o kg.',volumen:'Elegí el recipiente original y sus medidas.',ingrediente:'Al menos un ingrediente necesita cantidad.',porciones:'Indicá cuánto rinde.'}[F.modo];
   if(e){ $('#eErr').textContent=e; return }
   const r=F; delete r.nuevo; r.items.forEach(i=>delete i.mal); r.id=r.id||'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -430,7 +434,7 @@ $('#vCar').addEventListener('click',async e=>{ const b=e.target.closest('button'
 const durN=t=>{ t=norm(t).trim().replace(',','.'); let m; if(m=t.match(/^(\d+):(\d{1,2})$/))return +m[1]*60+ +m[2]; if(m=t.match(/^(\d+(?:\.\d+)?)\s*h(?:rs?|s|oras?)?\s*(?:y\s+)?(?:(\d+)\s*(?:m\w*)?)?$/))return Math.round(m[1]*60+ +(m[2]||0)); if(m=t.match(/^(\d+(?:\.\d+)?)\s*(?:m\w*)?$/))return Math.round(+m[1]); return null };
 const durT=m=>m==null?'':m<60?m+' min':Math.floor(m/60)+' h'+(m%60?` ${m%60} min`:'');
 const TIPO={levado:{et:[{n:'Amasar',min:20},{n:'Primera fermentación',min:90,w:true},{n:'Dividir y formar',min:15},{n:'Segunda fermentación',min:45,w:true}],pre:30,horno:25},frio:{et:[{n:'Mezclar',min:10},{n:'Descanso en heladera',min:60,w:true},{n:'Estirar y forrar el molde',min:15}],pre:20,horno:20}};
-const esMasa=r=>harina(r)>0&&(r.modo==='masa'||r.etiquetas.includes('masas')), masasR=()=>recetas().filter(esMasa);
+const masasR=()=>recetas().filter(esMasa);
 const etapasDe=r=>structuredClone(r?.etapas||(r&&!r.items.some(i=>/levadura|masa madre/.test(norm(i.n)))?TIPO.frio:TIPO.levado));
 const loc16=d=>{ const z=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}` };
 const eligeMasa=id=>{ const r=porId.get(id); ses.masa={...etapasDe(r),id:r?.id||'',hora:ses.masa?.hora}; gses() };
