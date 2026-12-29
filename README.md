@@ -14,6 +14,7 @@ Recetario en un solo archivo HTML (`index.html`), sin dependencias. Funciona en 
 - **Cocinar:** ingredientes y pasos para tachar, temporizadores y pantalla encendida.
 - **Carrito:** suma los ingredientes de varias recetas en una lista de compras y sugiere otras dos.
 - **Masas:** horarios contados hacia atrás desde la hora de hornear, exportables al calendario.
+- **Tartas:** cuánta masa y relleno lleva un molde, o qué molde conviene para los ingredientes que hay. Pesos, merma y moldes se pueden editar.
 
 Desde GitHub Pages se instala en el celular y funciona sin internet (`sw.js`, `manifest.webmanifest`, íconos). `index.html` también funciona solo, abierto desde el disco.
 
