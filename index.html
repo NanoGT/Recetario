@@ -81,7 +81,8 @@ aside>#bNueva{width:100%;margin-bottom:16px}.arch{margin-top:28px}.arch h3{font-
 .lin{list-style:none;margin:0;padding:0}.lin>li{border-bottom:1px solid var(--line);padding:14px 0}.lin b{font:400 21px var(--tit);color:var(--letra)}.lin .acc{margin-top:8px}
 .tic{list-style:none;margin:0;padding:0;max-width:none}.tic label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;min-height:52px;padding:8px 0;border-bottom:1px solid var(--line);color:var(--ink);font-size:17px;cursor:pointer}
 .tic small{display:block;font-size:14px;color:var(--sub)}.tic b{text-align:right}.tic :checked~*{opacity:.5;text-decoration:line-through}
-.sug{background:var(--now);border-radius:20px;padding:16px;margin-top:12px}.sug b{font:400 22px var(--tit);color:var(--letra)}.sug p{margin:4px 0 12px}
+.sug{background:var(--now);border-radius:20px;padding:16px;margin-top:12px}.nov ul{padding-left:1.2em}.nov{margin:16px 0}.nov details{margin-bottom:12px}
+.sug b{font:400 22px var(--tit);color:var(--letra)}.sug p{margin:4px 0 12px}
 .cab{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:start;justify-content:space-between}
 #vCoc .tic label{font-size:21px;min-height:60px}#vCoc .pasos label{grid-template-columns:auto minmax(0,1fr);align-items:start;font-size:24px;line-height:1.35;border:0;padding:12px 0 4px}#vCoc .pasos input{margin-top:5px}
 #vCoc .pasos li{border-bottom:1px solid var(--line);padding-bottom:12px;margin:0}#vCoc .pasos .acc{margin:4px 0 0 36px}#vCoc input[type=checkbox]{width:26px;height:26px}
@@ -208,10 +209,19 @@ const KEY='recetario-v1'; let falla=false;
 const base=JSON.parse($('#data').textContent);
 let loc={}; try{loc=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
 const porId=new Map(base.map(r=>[r.id,r]));
-for(const [id,r] of Object.entries(loc)){ if((porId.get(id)?.mod||0)>=(r.mod||0))delete loc[id]; else porId.set(id,r) }
+/* lo editado o borrado acá siempre gana; vistos = qué versión publicada ya conoce la persona; otras = versiones que llegaron al importar */
+const baseId=new Map(base.map(r=>[r.id,r])), KEYV='recetario-versiones'; let vistos={}, otras={}; try{const g=JSON.parse(localStorage.getItem(KEYV))||{};vistos=g.vistos||{};otras=g.otras||{}}catch{}
+const gver=()=>{ try{localStorage.setItem(KEYV,JSON.stringify({vistos,otras}))}catch{} };
+/* mismo contenido, sin mirar fecha ni campos vacíos */
+const huella=r=>r.borrada?'':JSON.stringify([r.nombre,r.etiquetas||[],r.modo,r.rinde||0,r.rinde?r.rindeU||'':'',Object.entries(r.molde||{}).sort(),(r.items||[]).map(i=>[i.n,i.q??null,i.u||'',i.p||'',i.v||'',i.nota||'',!!i.base,!!i.fijo,!!i.agua]),r.pasos||[],r.notas||'',r.fuentes||[],Array.isArray(r.etapas?.et)?[r.etapas.et.map(e=>[e.n,e.min,!!e.w]),r.etapas.pre,r.etapas.horno]:0]);
+const igual=(a,b)=>huella(a)===huella(b);
+for(const [id,r] of Object.entries(loc)){ const b=baseId.get(id); if(b&&igual(b,r)){delete loc[id];delete vistos[id]} else porId.set(id,r) }
+const saca=id=>{ delete loc[id]; try{const o=JSON.parse(localStorage.getItem(KEY))||{};delete o[id];localStorage.setItem(KEY,JSON.stringify(o))}catch{} };
+/* versión distinta que espera decisión: la importada o una publicada después de la que se editó */
+const novedad=id=>{ const l=loc[id], b=baseId.get(id); if(!l||l.borrada)return null; if(otras[id]&&!igual(otras[id],l))return {r:otras[id],imp:true}; return b&&!b.borrada&&(b.mod||0)>(vistos[id]??l.mod??0)&&!igual(b,l)?{r:b}:null };
 const recetas=()=>[...porId.values()].filter(r=>!r.borrada).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
 const persiste=()=>{ try{for(const [id,r] of Object.entries(JSON.parse(localStorage.getItem(KEY))||{}))if((r.mod||0)>(porId.get(id)?.mod||0)){loc[id]=r;porId.set(id,r)}}catch{} navigator.storage?.persist?.().catch(()=>{}); try{localStorage.setItem(KEY,JSON.stringify(loc));falla=false}catch{falla=true} };
-const pone=r=>{ r.mod=Math.max(Date.now(),(porId.get(r.id)?.mod||0)+1); porId.set(r.id,r); loc[r.id]=r; persiste() };
+const pone=r=>{ const b=baseId.get(r.id); if(b&&vistos[r.id]===undefined){ const l=loc[r.id]; vistos[r.id]=l&&(l.mod||0)<(b.mod||0)?l.mod||0:b.mod||0; gver() } r.mod=Math.max(Date.now(),(porId.get(r.id)?.mod||0)+1); porId.set(r.id,r); loc[r.id]=r; persiste() };
 const valida=r=>r&&typeof r.id==='string'&&(r.borrada||typeof r.nombre==='string'&&Array.isArray(r.items));
 const limpia=r=>({...r,etiquetas:Array.isArray(r.etiquetas)?r.etiquetas.map(String):[],pasos:Array.isArray(r.pasos)?r.pasos.map(String):[],fuentes:Array.isArray(r.fuentes)?r.fuentes.map(String):[],molde:Object.hasOwn(DIM,r.molde?.forma)?r.molde:null,etapas:Array.isArray(r.etapas?.et)&&[r.etapas.pre,r.etapas.horno,...r.etapas.et.map(x=>x?.min)].every(Number.isFinite)?r.etapas:undefined,items:r.items.map(i=>({...i,q:num(i.q),n:String(i.n??''),v:String(i.v??'')}))});
 
@@ -227,7 +237,7 @@ const lista=()=>{ const todas=recetas(), vis=todas.filter(pasa);
   for(const e of filtro)if(!et.includes(e))filtro.delete(e);
   $('#chips').innerHTML=et.map(e=>`<button data-e="${esc(e)}" aria-pressed="${filtro.has(e)}">${esc(e)} ${vis.filter(r=>r.etiquetas.includes(e)).length}</button>`).join('');
   $('#cuenta').textContent=!todas.length?'Todavía no hay recetas.':vis.length?`${vis.length} de ${todas.length} recetas`:'Ninguna receta coincide con la búsqueda y las etiquetas elegidas.';
-  $('#lista').innerHTML=vis.map(r=>`<li><button data-id="${esc(r.id)}" aria-current="${r.id===sel}">${esc(r.nombre)}<small>${esc(r.etiquetas.join(', '))}</small></button></li>`).join('') };
+  $('#lista').innerHTML=vis.map(r=>`<li><button data-id="${esc(r.id)}" aria-current="${r.id===sel}">${esc(r.nombre)}<small>${esc(r.etiquetas.join(', '))}${novedad(r.id)?' · otra versión para ver':''}</small></button></li>`).join('') };
 
 /* ---------- Detalle ---------- */
 const inicial=(r0,modo,v=variantes(r0)[0])=>{ const r=activa(r0,{v}), T=pesoTotal(r), p=pivotes(r), H=hidrat(r);
@@ -268,13 +278,15 @@ const resultado=()=>{ const r0=porId.get(sel),s=estados[sel]; if(!s)return; cons
   $('#tb').innerHTML=r.items.map(i=>{ let c=''; if((i.p||'')!==(p||'')&&(i.p||p))c=`<tr class="p"><th colspan="${cols}">${esc(i.p||'Otros')}</th></tr>`; p=i.p;
     const g=gramos(i); return c+`<tr><td>${esc(i.n)}${i.nota||i.fijo?`<small>${esc([i.nota,i.fijo?'cantidad fija':''].filter(Boolean).join(' · '))}</small>`:''}</td>${pct?`<td class="n">${g==null?'':nf(g/H*100,2)+' %'}</td>`:''}<td class="n">${i.q0==null?'a gusto':nf(i.q0,3)+(i.u?' '+esc(i.u):'')}</td><td class="n a">${f?esc(muestra(escala(i,f),i.u)):'–'}</td></tr>` }).join('') };
 
+const avisoV=r=>{ const x=novedad(r.id); if(!x)return ''; const L=z=>[z.nombre,...z.items.map(i=>(i.v?i.v+': ':'')+(i.q==null?'':nf(i.q,3)+(i.u?' '+i.u:'')+' ')+i.n),...z.pasos,...(z.notas?[z.notas]:[]),...(z.molde?[desc(z.molde)]:[])], m=new Set(L(r)), n=L(x.r), sn=new Set(n), fuera=[...m].filter(l=>!sn.has(l));
+  return `<div class="sug nov"><b>${x.imp?'Importaste otra versión':'Hay una versión nueva'}</b><p>Estás viendo la tuya, que no cambia salvo que elijas la otra.</p><details><summary>Ver la otra versión</summary><p class="sub">En negrita, lo distinto de la tuya.</p><ul>${n.map(l=>`<li>${m.has(l)?esc(l):`<strong>${esc(l)}</strong>`}</li>`).join('')}</ul>${fuera.length?`<p>La tuya tiene, y esa no: ${esc(fuera.join('; '))}.</p>`:''}</details><div class="acc"><button data-a="mia" class="pri">Seguir con la mía</button><button data-a="otra">Usar la otra</button></div></div>` };
 const segT=on=>`<div class="seg" role="group" aria-label="Qué preparar"><button data-vt="1" aria-pressed="${on}">Tarta entera</button><button data-vt="" aria-pressed="${!on}">Solo el relleno</button></div>`;
 const fuentesH=r=>r.fuentes?.length?`<h3>Fuente</h3>${r.fuentes.map(f=>`<p class="fu">${/^https:\/\/\S+$/.test(f)?`<a href="${esc(f)}" target="_blank" rel="noopener noreferrer">${esc(f.replace(/^https:\/\/(www\.)?/,'').replace(/[?].*$/,''))}</a>`:esc(f)}</p>`).join('')}`:'';
 const detalle=()=>{ $('#vTar').innerHTML=''; const r=porId.get(sel), d=$('#det'); if(!r||r.borrada){ sel=null; document.body.classList.remove('ver');
     d.innerHTML=`<h2>${recetas().length?'Elegí una receta':'Tu recetario está vacío'}</h2><p>${recetas().length?'Está todo en la lista.':'Agregá la primera con «Nueva receta» o traé un archivo con «Importar».'}</p>`; return }
-  if(enTarta(r)){ d.innerHTML=`<button id="volver">Ver lista</button><h2>${esc(r.nombre)}</h2><p class="sub">${esc(r.etiquetas.join(', '))}</p>${segT(true)}<div class="tarta" data-fijo="1"></div>${r.notas?`<h3>Notas</h3><p class="nota">${esc(r.notas)}</p>`:''}${fuentesH(r)}<div class="acc"><button data-a="editar">Editar</button><button data-a="duplicar">Duplicar</button><button data-a="imprimir">Imprimir</button><button data-a="borrar" class="dan">Eliminar</button></div>`; pintaTar(); return }
+  if(enTarta(r)){ d.innerHTML=`<button id="volver">Ver lista</button><h2>${esc(r.nombre)}</h2><p class="sub">${esc(r.etiquetas.join(', '))}</p>${avisoV(r)}${segT(true)}<div class="tarta" data-fijo="1"></div>${r.notas?`<h3>Notas</h3><p class="nota">${esc(r.notas)}</p>`:''}${fuentesH(r)}<div class="acc"><button data-a="editar">Editar</button><button data-a="duplicar">Duplicar</button><button data-a="imprimir">Imprimir</button><button data-a="borrar" class="dan">Eliminar</button></div>`; pintaTar(); return }
   let s=estados[sel]; const ms=modosDe(r,s), vs=variantes(r); if(ms.length&&(!s||!ms.includes(s.modo)))s=estados[sel]=inicial(r,ms.includes(r.modo)?r.modo:ms[0]);
-  d.innerHTML=`<button id="volver">Ver lista</button><h2>${esc(r.nombre)}</h2><p class="sub">${esc(r.etiquetas.join(', '))}</p>
+  d.innerHTML=`<button id="volver">Ver lista</button><h2>${esc(r.nombre)}</h2><p class="sub">${esc(r.etiquetas.join(', '))}</p>${avisoV(r)}
   ${esTarta(r)&&masasR().length?segT(false):''}${s?`<div class="calc">${vs.length?`<p class="sub">Versión</p><div class="seg" role="group" aria-label="Versión de la receta">${vs.map((v,k)=>`<button data-v="${k}" aria-pressed="${v===s.v}">${esc(v)}</button>`).join('')}</div>`:''}<p class="sub">Ajustar por</p><div class="seg" role="group" aria-label="Ajustar cantidades por">${ms.map(m=>`<button data-m="${m}" aria-pressed="${m===s.modo}">${MODOS[m]}</button>`).join('')}</div><div class="cuerpo"><div class="campos">${controles(r,s)}</div>${s.modo==='volumen'?'<div id="dib"></div>':''}</div><p id="fac" class="fac" role="status"></p></div>`:''}
   <div class="acc"><button data-a="cocinar" class="pri">Cocinar</button><button data-a="carrito">${enCarrito(r,s)?'Actualizar en el carrito':'Agregar al carrito'}</button>${esMasa(r)?'<button data-a="plan">Planificar horarios</button>':''}</div>
   <h3>Ingredientes</h3><table><thead><tr><th>Ingrediente</th>${s?.modo==='masa'?'<th class="n">%</th>':''}<th class="n">Original</th><th class="n">Ahora</th></tr></thead><tbody id="tb"></tbody></table>
@@ -309,6 +321,9 @@ $('#det').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!
     const ya=enCarrito(r,s); if(ya)ya.s=f; else ses.carrito.push({id:r.id,s:f}); gses(); contador(); detalle(); return toast(ya?'Cantidades actualizadas en el carrito.':`«${r.nombre}» está en el carrito.`,()=>ruta('carrito'),'Ver carrito') }
   if(a==='plan'){ if(ses.masa?.id!==r.id)eligeMasa(r.id); ruta('masas'); return scrollTo(0,0) }
   if(a==='editar')editor(r); if(a==='duplicar')editor({...structuredClone(r),id:null,nombre:r.nombre+' (copia)'}); if(a==='imprimir')print();
+  if(a==='mia'||a==='otra'){ const x=novedad(r.id), id=r.id, antes={l:loc[id],v:vistos[id],o:otras[id]}, b=baseId.get(id); if(!x)return; delete otras[id]; if(!x.imp||a==='otra')if(b)vistos[id]=b.mod||0;
+    if(a==='otra'){ saca(id); if(x.imp){loc[id]=x.r;porId.set(id,x.r)}else{porId.set(id,b);delete vistos[id]} persiste(); delete estados[id] } gver(); abre(id);
+    return toast(a==='mia'?'Seguís con tu versión.':'Ahora usás la otra versión.',()=>{ saca(id); loc[id]=antes.l; porId.set(id,antes.l); if(antes.v===undefined)delete vistos[id];else vistos[id]=antes.v; if(antes.o)otras[id]=antes.o; delete estados[id]; persiste(); gver(); abre(id) }) }
   if(a==='reset'){delete estados[sel];detalle()}
   if(a==='borrar'){ pone({id:r.id,borrada:true}); abre(null); toast(`Se eliminó «${r.nombre}».`,()=>{pone({...r});abre(r.id)}) } });
 
@@ -580,12 +595,15 @@ const baja=(txt,nombre,tipo)=>{ const a=document.createElement('a'); a.href=URL.
 const todo=()=>JSON.stringify([...porId.values()]).replace(/</g,'\\u003c');
 const RX=/(<script type="application\/json" id="data">)([\s\S]*?)(<\/script>)/;
 $('#bHtml').onclick=()=>baja(SRC.replace(RX,(_,a,b,c)=>a+todo()+c),'recetario.html','text/html');
-$('#bJson').onclick=async()=>{ const t=JSON.stringify([...porId.values()],null,2), f=new File([t],'recetas.txt',{type:'text/plain'});
+$('#bJson').onclick=async()=>{ const t=JSON.stringify([...porId.values()].map(r=>loc[r.id]?{...r,propia:true}:r),null,2), f=new File([t],'recetas.txt',{type:'text/plain'});
   if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]})){ try{ await navigator.share({files:[f],title:'Recetas'}) }catch(e){ if(e.name!=='AbortError')baja(t,'recetas.txt','text/plain') } return }
   baja(t,'recetas.txt','text/plain'); toast('Se descargó recetas.txt. Mandalo al otro dispositivo y abrilo ahí con «Importar».') };
 $('#bImp').onclick=()=>$('#fImp').click();
 $('#fImp').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f)return; try{ let t=await f.text(); if(/^\s*</.test(t))t=t.match(RX)[2]; const rs=JSON.parse(t); if(!Array.isArray(rs)||!rs.every(valida))throw 0; let n=0;
-    for(const x of rs.map(x=>x.borrada?x:limpia(x)))if((x.mod||0)>(porId.get(x.id)?.mod||0)||!porId.has(x.id)){ porId.set(x.id,x); loc[x.id]=x; delete estados[x.id]; n++ } persiste(); abre(sel); toast(falla?'Se importó, pero el navegador no deja guardar. Usá «Descargar HTML».':n?`Recetas agregadas o actualizadas: ${n}.`:'No había nada más nuevo que lo que ya tenés.') }catch{ toast('Ese archivo no es una exportación de este recetario.') } };
+    let q=0; for(const y of rs){ const {propia,...z}=y, x=z.borrada?{id:z.id,borrada:true,mod:z.mod}:limpia(z), id=x.id, l=loc[id], c=porId.get(id), b=baseId.get(id), nueva=(x.mod||0)>(c?.mod||0); if(c&&igual(c,x))continue;
+      if(l&&!l.borrada){ if(nueva&&!x.borrada&&!(b&&igual(b,x))){otras[id]=x;q++} continue }
+      if(l?!(nueva&&!x.borrada&&(propia||!b)):c&&!nueva&&!propia)continue; porId.set(id,x); loc[id]=x; delete estados[id]; n++ } persiste(); gver(); abre(sel);
+    const txt=[n?`Recetas agregadas o actualizadas: ${n}.`:'',q?`En ${q===1?'1 receta':q+' recetas'} tenías cambios tuyos: se mantienen, y adentro podés ver la otra versión.`:''].filter(Boolean).join(' '); toast(falla?'Se importó, pero el navegador no deja guardar. Usá «Descargar HTML».':txt||'No había nada más nuevo que lo que ya tenés.') }catch{ toast('Ese archivo no es una exportación de este recetario.') } };
 $('#bNueva').onclick=()=>editor(null);
 
 if(innerWidth>820&&recetas()[0]&&location.hash.length<2)ruta('r/'+(recetas().find(r=>r.id==='torta-vasca')||recetas()[0]).id,true); else pintaRuta();
