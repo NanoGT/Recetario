@@ -9,6 +9,14 @@ Recetario en un solo archivo HTML (`index.html`), sin dependencias. Funciona en 
 - **Un ingrediente:** desde la cantidad que tengas de cualquiera de ellos.
 - **Porciones:** desde lo que rinde la receta.
 
+## Secciones
+
+- **Cocinar:** ingredientes y pasos para tachar, temporizadores y pantalla encendida.
+- **Carrito:** suma los ingredientes de varias recetas en una lista de compras y sugiere otras dos.
+- **Masas:** horarios contados hacia atrás desde la hora de hornear, exportables al calendario.
+
+Desde GitHub Pages se instala en el celular y funciona sin internet (`sw.js`, `manifest.webmanifest`, íconos). `index.html` también funciona solo, abierto desde el disco.
+
 ## Agregar recetas y publicarlas
 
 Las recetas nuevas quedan guardadas en el navegador donde se cargan. Para que las vean todos:
